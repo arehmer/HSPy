@@ -18,8 +18,14 @@ def device_thread(serial_number, window_name):
         # print(configstr)
         at = StringHelper.GetArrayType(configstr)
         htpad = TPArray(ArrayType=at)
+        calib_v = StringHelper.GetCalibVersion(configstr)   # None if not in configstr -> legacy handling
 
-        if htpad.DesignGen <= 3:
+        if calib_v is not None and calib_v >= 4:
+            datalength = (htpad.width * htpad.height
+                          + (htpad.DevConst['NROFBLOCKS'] * htpad.DevConst['NROFPTAT'])
+                          + (htpad.width * htpad.height // htpad.DevConst['NROFBLOCKS'])
+                          + (2 * htpad.DevConst['NROFATC']) + 2)
+        elif htpad.DesignGen <= 3:
             datalength = (htpad.width * htpad.height
                           + (htpad.DevConst['NROFBLOCKS'] * htpad.DevConst['NROFPTAT'])
                           + (htpad.width * htpad.height // htpad.DevConst['NROFBLOCKS'])

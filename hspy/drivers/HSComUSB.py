@@ -309,3 +309,11 @@ class StringHelper:
         else:
             print("ArrayType not found")
             return 0xFF
+
+    def GetCalibVersion(str):
+        """Extracts the calibration version from the config string ('CalibV: 04' -> 4).
+        The value is sent as hex. Returns None if not present (older devices)."""
+        match = re.search(r'CalibV:\s*=?\s*(?:0x)?([0-9A-Fa-f]+)', str)
+        if match:
+            return int(match.group(1), 16)
+        return None

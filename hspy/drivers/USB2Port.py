@@ -20,9 +20,10 @@ class MsgType(IntEnum):
     CALIB_WRITE  = 0x09  # GUI -> Python: write calibration
 
 class HTPAServer:
-    def __init__(self, host='127.0.0.1', port=54321):
+    def __init__(self, host='127.0.0.1', port=54321, connect_timeout=60):
         self.host = host
         self.port = port
+        self.connect_timeout = connect_timeout   # seconds to wait for the GUI, then exit
         self.devices = {}        # device_id -> HS_USBCom
         self.cmd_queues = {}     # device_id -> Queue (GUI->USB)
         self.streaming = {}      # device_id -> bool
@@ -273,12 +274,18 @@ class HTPAServer:
         print(f"Connecting to GUI on {self.host}:{self.port}...")
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         
-        # Warten bis GUI bereit ist
+        # Warten bis GUI bereit ist - aber nicht endlos, sonst bleiben verwaiste
+        # Instanzen im Hintergrund und verbinden sich beim nächsten GUI-Start mit
+        deadline = time.monotonic() + self.connect_timeout
         while True:
             try:
                 sock.connect((self.host, self.port))
                 break
-            except ConnectionRefusedError:
+            except (ConnectionRefusedError, ConnectionResetError, socket.timeout):
+                if time.monotonic() >= deadline:
+                    print(f"GUI not reachable within {self.connect_timeout}s, exiting.")
+                    sock.close()
+                    return
                 print("GUI not ready, retrying in 1s...")
                 time.sleep(1)
         
