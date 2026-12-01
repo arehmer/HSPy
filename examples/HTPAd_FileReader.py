@@ -5,8 +5,8 @@ Created on Fri Feb  2 15:56:46 2024
 @author: rehmer
 """
 
-from hspytools.readers import HTPAdGUI_FileReader
-from hspytools.tparray import TPArray, SensorTypes
+from hspy.readers import HTPAdGUI_FileReader
+from hspy.tparray import TPArray, SensorTypes
 
 
 from pathlib import Path

@@ -19,8 +19,8 @@ import sys
 import logging
 import threading
 
-from hspytools.readers import HTPA_UDPReader
-from hspytools.ipc.threads import UDP
+from hspy.drivers.udp import HTPA_UDPReader
+from hspy.ipc.threads import UDP
 from threading import Condition
 from wwnpi.threads import NextcloudUpload_Thread, MotionDetectorThread, ExtendedRecordThread
 from wwnpi.detector import MotionDetector

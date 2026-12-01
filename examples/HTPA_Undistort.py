@@ -9,7 +9,7 @@ Created on Mon Nov  3 15:32:37 2025
 import numpy as np
 import matplotlib.pyplot as plt
 
-from  hspytools.cv import HTPA_Undistorter
+from  hspy.cv import HTPA_Undistorter
 from pathlib import Path
 
 plt.close('all')

@@ -42,12 +42,12 @@ import time
 from pathlib import Path
 import argparse  
 
-from hspy.readers import HTPA_UDPReader
-from hspytools.tparray import TPArray
-from hspytools.ipc.threads import UDP,Imshow
-from hspytools.ipc.threads_base import RThread
+from hspy.drivers.udp import HTPA_UDPReader
+from hspy.tparray import TPArray
+from hspy.ipc.threads import UDP,Imshow
+from hspy.ipc.threads_base import RThread
 
-# from hspytools.ipc.threads import UDP, Record_Thread, FileWriter_Thread
+# from hspy.ipc.threads import UDP, Record_Thread, FileWriter_Thread
 
 from threading import Condition
 

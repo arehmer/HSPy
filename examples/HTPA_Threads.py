@@ -10,9 +10,9 @@ from threading import Condition
 
 import time
 
-from hspytools.readers import HTPA_UDPReader
-from hspytools.ipc.threads import UDP, Imshow
-from hspytools.tparray import TPArray
+from hspy.drivers.udp import HTPA_UDPReader
+from hspy.ipc.threads import UDP, Imshow
+from hspy.tparray import TPArray
 
 # %% Scan for devices
 

@@ -11,12 +11,12 @@ import time
 from pathlib import Path
 import argparse  
 
-from hspytools.readers import HTPA_UDPReader
-from hspytools.tparray import TPArray
-from hspytools.ipc.threads import UDP,Imshow
+from hspy.drivers.udp import HTPA_UDPReader
+from hspy.tparray import TPArray
+from hspy.ipc.threads import UDP,Imshow
 
-from hspytools.readers import HTPA_UDPReader
-from hspytools.ipc.threads import UDP, Record_Thread, FileWriter_Thread
+from hspy.drivers.udp import HTPA_UDPReader
+from hspy.ipc.threads import UDP, Record_Thread, FileWriter_Thread
 from hsod.ipc.threads import Tracktor_Thread
 from hsod.cv.tracktors import build_tracktor
 

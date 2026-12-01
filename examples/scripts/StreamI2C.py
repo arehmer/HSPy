@@ -46,7 +46,7 @@ from hspy.ipc.threads import DataRecord, DummyConsumer
 from hspy.drivers.i2c import I2C_HTPA32x32d
 from hspy.LuT import LuT
 
-# from hspytools.ipc.threads import UDP, Record_Thread, FileWriter_Thread
+# from hspy.ipc.threads import UDP, Record_Thread, FileWriter_Thread
 
 # %% Create an argument parser to enable passing argument from the
 # command line to this script

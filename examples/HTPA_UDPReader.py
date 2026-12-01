@@ -7,8 +7,8 @@ Created on Thu Jan 25 09:14:10 2024
 
 from queue import Queue
 
-from hspytools.readers import HTPA_UDPReader
-from hspytools.tparray import TPArray
+from hspy.drivers.udp import HTPA_UDPReader
+from hspy.tparray import TPArray
 
 
 """

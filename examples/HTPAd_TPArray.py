@@ -9,10 +9,10 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 
 
-from hspytools.readers import HTPAdGUI_FileReader
-from hspytools.tparray import TPArray, SensorTypes
+from hspy.readers import HTPAdGUI_FileReader
+from hspy.tparray import TPArray, SensorTypes
 
-from hspytools.LuT import LuT
+from hspy.LuT import LuT
 
 
 
