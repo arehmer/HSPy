@@ -1,3 +1,4 @@
 HSPyTools.egg-info/
 .venv/
 *.pyc
+/build/
