@@ -25,9 +25,9 @@ from sklearn.cluster import AgglomerativeClustering
 from scipy.cluster.hierarchy import dendrogram, linkage
 from scipy.cluster.vq import kmeans2
 
-from hspytools.cv.filters import Convolution
-from hspytools.cv.thresh import Otsu
-from hspytools.clust.gk import GK
+from hspy.cv.filters import Convolution
+from hspy.cv.thresh import Otsu
+from hspy.clust.gk import GK
 # import cv2
 
     
