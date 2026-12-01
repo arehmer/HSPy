@@ -6,6 +6,8 @@ import matplotlib.pyplot as plt
 from scipy.interpolate import RegularGridInterpolator
 from pathlib import Path
 
+from .distortion.grid import GridDistortionData
+
 class HTPA_Undistorter:
     
     def __init__(self, w, h, pixpitch):
@@ -46,9 +48,26 @@ class HTPA_Undistorter:
     def GridDistortion(self,GridDistortion:pd.DataFrame):
         self._GridDistortion = GridDistortion
         
+    def set_GridDistortionData(self, gdd: GridDistortionData):
+        """
+        Use GridDistortionData (e.g. from read_zemax_grid_distortion) for
+        estimate_mapping(). The data need to lie on a regular grid.
+        """
+        if not isinstance(gdd, GridDistortionData):
+            raise TypeError('gdd needs to be a GridDistortionData object!')
+        if not gdd.is_regular:
+            raise ValueError('estimate_mapping() needs grid distortion data on a regular grid!')
+
+        self.GridDistortion = gdd.to_dataframe()
+
     def import_GridDistortionData(self,
                                   GridDistortionData_txt : Path):
-        
+        """
+        Legacy: not part of the current workflow anymore. Use
+        hspy.cv.distortion.read_zemax_grid_distortion() and
+        set_GridDistortionData() instead.
+        """
+
         if not isinstance(GridDistortionData_txt,Path):
             raise TypeError('GridDistortionData_txt needs to be a Path object!')
         
@@ -101,7 +120,11 @@ class HTPA_Undistorter:
         self.plot_GridDistortionData()
         
     def plot_GridDistortionData(self):
-        
+        """
+        Legacy: not part of the current workflow anymore. Use
+        GridDistortionData.plot() instead.
+        """
+
         data = self.GridDistortion
 
         # Get colormap
