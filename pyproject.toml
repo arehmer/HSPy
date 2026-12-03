@@ -25,6 +25,7 @@ dependencies = [
     "opencv-python",
     "pyusb",
     "libusb-package",
+    "ipykernel>=7.3.0",
 ]
 
 [dependency-groups]

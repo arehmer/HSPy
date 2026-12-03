@@ -25,8 +25,9 @@ def read_zemax_grid_distortion(path):
     """
     Read a Zemax Grid Distortion text listing (UTF-16).
 
-    The focal length f (predicted = f * tan(field)) is estimated from the
-    table itself and checked against the ABCD matrix in the footer.
+    The focal length f (predicted = f * tan(field)) is taken from the ABCD
+    matrix in the footer. As a sanity check it is compared with f estimated
+    from the table itself.
     """
     path = Path(path)
     lines = path.read_text(encoding='utf-16').splitlines()
@@ -73,18 +74,26 @@ def read_zemax_grid_distortion(path):
     if abcd:
         meta['abcd'] = {k: float(v) for k, v in abcd.items()}
 
-    # Focal length from predicted = f * tan(field), least squares over both axes
-    t = np.tan(np.radians(field))
-    f = float(np.sum(predicted * t) / np.sum(t * t))
-    if np.max(np.abs(predicted - f * t)) > 1e-3 * np.max(np.abs(predicted)):
-        raise ValueError('Predicted coordinates are not f * tan(field)!')
-    if 'abcd' in meta:
-        a, d = meta['abcd'].get('A'), meta['abcd'].get('D')
-        if a is not None and d is not None and (a != d or abs(f - a) > 1e-3 * abs(a)):
-            raise ValueError(f'ABCD matrix (A={a}, D={d}) does not match f={f:.5f} mm!')
+    # Focal length from the ABCD matrix in the footer
+    a, d = meta.get('abcd', {}).get('A'), meta.get('abcd', {}).get('D')
+    if a is None or d is None:
+        raise ValueError(f'No ABCD matrix (focal length) found in {path}!')
+    if a != d:
+        raise ValueError(f'ABCD matrix has A={a} != D={d}!')
+    f = a
 
-    return GridDistortionData(field, real, f=f, predicted=predicted, frame='sensor',
-                              extra=data[['i', 'j']], meta=meta)
+    # Sanity check: estimate f from predicted = f * tan(field) (least squares
+    # over both axes) and compare it with the value from the file
+    t = np.tan(np.radians(field))
+    f_est = float(np.sum(predicted * t) / np.sum(t * t))
+    if np.max(np.abs(predicted - f_est * t)) > 1e-3 * np.max(np.abs(predicted)):
+        raise ValueError('Predicted coordinates are not f * tan(field)!')
+    if abs(f_est - f) > 1e-3 * abs(f):
+        raise ValueError(f'ABCD matrix (A={f}) does not match f={f_est:.5f} mm '
+                         'estimated from the table!')
+
+    return GridDistortionData(field, real, f=f, predicted=predicted,
+                              field_coordinates='sensor', extra=data[['i', 'j']], meta=meta)
 
 
 # ====================================================================== #
@@ -150,7 +159,7 @@ def read_polartester_measurement_data(path, w, h, pixpitch, *, roll_sign=1,
             'roll_sign': roll_sign, 'rel_threshold': rel_threshold,
             'min_rel_peak': min_rel_peak}
 
-    stage = GridDistortionData.from_directions(s, real, frame='stage',
+    stage = GridDistortionData.from_directions(s, real, field_coordinates='stage',
                                                extra=extra, meta=meta)
     aligned, _ = fit_alignment(stage, n_terms=n_terms)
 
@@ -243,11 +252,11 @@ def _build_cube(d):
 
 def _cell_solid_angles(pan, roll):
     """Solid angle (sr) represented by each (pan, roll) sample, shape [pan, roll]."""
-    th = np.radians(pan)
-    dth = np.median(np.diff(th))
+    psi = np.radians(pan)
+    dpsi = np.median(np.diff(psi))
     dph = np.radians(np.median(np.diff(roll)))
-    lo = np.clip(th - dth / 2, 0, None)
-    hi = th + dth / 2
+    lo = np.clip(psi - dpsi / 2, 0, None)
+    hi = psi + dpsi / 2
     return (dph * (np.cos(lo) - np.cos(hi)))[:, None] * np.ones((1, len(roll)))
 
 
@@ -268,11 +277,11 @@ def _line_of_sight(scan, rel_threshold=0.1, min_rel_peak=0.05):
     del cube
     peak = sig.reshape(-1, npix).max(0)
 
-    th = np.radians(scan['pan'])[:, None]
+    psi = np.radians(scan['pan'])[:, None]
     ph = np.radians(scan['roll'])[None, :]
-    ux = np.sin(th) * np.cos(ph)
-    uy = np.sin(th) * np.sin(ph)
-    uz = np.cos(th) * np.ones_like(ph)
+    ux = np.sin(psi) * np.cos(ph)
+    uy = np.sin(psi) * np.sin(ph)
+    uz = np.cos(psi) * np.ones_like(ph)
 
     w = np.clip(sig - rel_threshold * peak, 0, None)
     del sig

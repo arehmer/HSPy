@@ -13,7 +13,8 @@ Conventions (identical to Zemax' Grid Distortion listing):
                the columns of the array, y pointing up (= -row direction).
     f        : focal length in mm that defines the ideal image:
                predicted = f * tan(field)
-    frame    : 'sensor' if the directions are given in the sensor frame (Zemax
+    field_coordinates : coordinate system of the directions (field).
+               'sensor' if the directions are given in the sensor frame (Zemax
                convention: direction and image point have the same azimuth),
                'stage' for measured directions not yet aligned to the sensor.
 
@@ -35,7 +36,8 @@ def predicted_from_field(field, f):
 
 class GridDistortionData:
 
-    def __init__(self, field, real, f=None, predicted=None, frame='sensor',
+    def __init__(self, field, real, f=None, predicted=None,
+                 field_coordinates='sensor',
                  extra=None, meta=None):
         """
         field     : (N, 2) X-Field, Y-Field in degrees
@@ -43,7 +45,7 @@ class GridDistortionData:
         f         : focal length in mm defining the ideal image, or None
         predicted : (N, 2) Predicted X, Y in mm as given by the source. If
                     None, it is computed as f * tan(field).
-        frame     : 'sensor' or 'stage'
+        field_coordinates : 'sensor' or 'stage'
         extra     : DataFrame with N rows of additional per-point columns
                     (e.g. Zemax' i, j or a measured pixel's row, col)
         meta      : dict with information about the source
@@ -59,8 +61,8 @@ class GridDistortionData:
             predicted = np.asarray(predicted, dtype=float)
             if predicted.shape != field.shape:
                 raise ValueError('predicted needs to have the same shape as field!')
-        if frame not in ('sensor', 'stage'):
-            raise ValueError("frame needs to be 'sensor' or 'stage'!")
+        if field_coordinates not in ('sensor', 'stage'):
+            raise ValueError("field_coordinates needs to be 'sensor' or 'stage'!")
         if extra is not None and len(extra) != len(field):
             raise ValueError('extra needs to have one row per point!')
 
@@ -68,7 +70,7 @@ class GridDistortionData:
         self.real = real
         self.f = f
         self._predicted = predicted
-        self.frame = frame
+        self.field_coordinates = field_coordinates
         self.extra = None if extra is None else extra.reset_index(drop=True)
         self.meta = {} if meta is None else dict(meta)
 
@@ -78,7 +80,9 @@ class GridDistortionData:
     def __repr__(self):
         kind = 'regular' if self.is_regular else 'scattered'
         return (f'GridDistortionData({len(self)} points, {kind}, '
-                f'frame={self.frame!r}, f={self.f})')
+                f'field_coordinates={self.field_coordinates!r}, f={self.f}), '
+                f'field range X={self.field[:, 0].min():.1f}..{self.field[:, 0].max():.1f} deg, '
+                f'field range Y={self.field[:, 1].min():.1f}..{self.field[:, 1].max():.1f} deg')
 
     # ------------------------------------------------------------------ #
     # Derived quantities
@@ -98,7 +102,7 @@ class GridDistortionData:
         return self.real - self.predicted
 
     @property
-    def theta(self):
+    def psi(self):
         """Off-axis angle of every direction in degrees (= Zemax' R-Field)."""
         t = np.tan(np.radians(self.field))
         return np.degrees(np.arctan(np.hypot(t[:, 0], t[:, 1])))
@@ -126,7 +130,7 @@ class GridDistortionData:
     # Construction from directions
     # ------------------------------------------------------------------ #
     @classmethod
-    def from_directions(cls, directions, real, f=None, frame='sensor',
+    def from_directions(cls, directions, real, f=None, field_coordinates='sensor',
                         extra=None, meta=None):
         """
         Create from unit direction vectors (N, 3) with positive z component.
@@ -136,39 +140,41 @@ class GridDistortionData:
             raise ValueError('Directions need a positive z component (< 90 deg off-axis)!')
         field = np.degrees(np.column_stack([np.arctan2(s[:, 0], s[:, 2]),
                                             np.arctan2(s[:, 1], s[:, 2])]))
-        return cls(field, real, f=f, frame=frame, extra=extra, meta=meta)
+        return cls(field, real, f=f, field_coordinates=field_coordinates,
+                   extra=extra, meta=meta)
 
     # ------------------------------------------------------------------ #
     # Interpolation
     # ------------------------------------------------------------------ #
-    def real_at(self, predicted_query):
+    def real_at(self, field_query):
         """
-        Real image point (mm) at arbitrary predicted coordinates (M, 2).
+        Real image point (mm) at arbitrary field angles (M, 2) in degrees.
 
-        Bilinear interpolation of the distortion on the regular grid; only
-        available for regular data. Points outside the grid give NaN, so this
-        also restricts any comparison to the coverage of the grid.
+        Bilinear interpolation of Real X, Y on the regular grid of
+        tan(X-Field), tan(Y-Field); only available for data on such a grid
+        (e.g. from Zemax). No focal length is needed: the ideal part
+        f * tan(field) of Real is linear in these coordinates and is
+        reproduced exactly. Points outside the grid give NaN, so this also
+        restricts any comparison to the coverage of the grid.
         """
-        if not self.is_regular:
-            raise ValueError('real_at() needs regular data (e.g. from Zemax)!')
-
-        p = self.predicted
-        x_grid = np.unique(p[:, 0])
-        y_grid = np.unique(p[:, 1])
+        t = np.tan(np.radians(self.field))
+        x_grid = np.unique(t[:, 0])
+        y_grid = np.unique(t[:, 1])
+        if not len(x_grid) * len(y_grid) == len(t) == len(np.unique(t, axis=0)):
+            raise ValueError('real_at() needs data on a regular grid of field angles '
+                             '(e.g. from Zemax)!')
 
         # Sort by y first and x second so reshape gives arrays [y, x]
-        order = np.lexsort((p[:, 0], p[:, 1]))
-        d = self.distortion[order]
-        dx = d[:, 0].reshape(len(y_grid), len(x_grid))
-        dy = d[:, 1].reshape(len(y_grid), len(x_grid))
+        order = np.lexsort((t[:, 0], t[:, 1]))
+        real = self.real[order]
+        real_x = real[:, 0].reshape(len(y_grid), len(x_grid))
+        real_y = real[:, 1].reshape(len(y_grid), len(x_grid))
 
-        q = np.asarray(predicted_query, dtype=float)
+        q = np.tan(np.radians(np.asarray(field_query, dtype=float)))
         pts = np.column_stack([q[:, 1], q[:, 0]])
         kw = dict(method='linear', bounds_error=False, fill_value=np.nan)
-        dx_q = RegularGridInterpolator((y_grid, x_grid), dx, **kw)(pts)
-        dy_q = RegularGridInterpolator((y_grid, x_grid), dy, **kw)(pts)
-
-        return q + np.column_stack([dx_q, dy_q])
+        return np.column_stack([RegularGridInterpolator((y_grid, x_grid), real_x, **kw)(pts),
+                                RegularGridInterpolator((y_grid, x_grid), real_y, **kw)(pts)])
 
     # ------------------------------------------------------------------ #
     # Conversion
@@ -180,7 +186,7 @@ class GridDistortionData:
         """
         df = pd.DataFrame({'X-Field': self.field[:, 0],
                            'Y-Field': self.field[:, 1],
-                           'R-Field': self.theta,
+                           'R-Field': self.psi,
                            'Predicted X': self.predicted[:, 0],
                            'Predicted Y': self.predicted[:, 1],
                            'Real X': self.real[:, 0],

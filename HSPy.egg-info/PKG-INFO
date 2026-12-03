@@ -18,6 +18,7 @@ Requires-Dist: h5py
 Requires-Dist: opencv-python
 Requires-Dist: pyusb
 Requires-Dist: libusb-package
+Requires-Dist: ipykernel>=7.3.0
 
 <picture align="center">
   <img alt="HSPy Logo)" src="images/HSPyLogo.png">

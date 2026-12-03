@@ -6,11 +6,11 @@ zero is rotated against the array columns, and the optical axis does not meet
 the array exactly in its centre. Both are estimated here, using only the
 assumption of a rotationally symmetric lens:
 
-    real - c  =  r(theta) * (cos(az + phi0), sin(az + phi0))
+    real - c  =  r(psi) * (cos(az + phi0), sin(az + phi0))
 
     c      : principal point (mm, relative to the array centre)
     phi0   : rotation of the stage directions about the optical axis
-    theta  : off-axis angle of the measured direction
+    psi    : off-axis angle of the measured direction
     az     : azimuth of the measured direction in the stage frame
     r      : auxiliary RadialModel, fitted jointly but not used afterwards
 
@@ -40,18 +40,18 @@ class AlignmentResult:
     radial_model: RadialModel
 
 
-def _fit(real, theta, az, n_terms):
+def _fit(real, psi, az, n_terms):
     """Least-squares fit of phi0, c and the radial coefficients."""
     # Start values: rotation from the mean azimuth difference, centre 0,
     # radial coefficients from a fit around the array centre
     r = np.hypot(real[:, 0], real[:, 1])
     az_img = np.arctan2(real[:, 1], real[:, 0])
     phi0 = np.angle(np.sum(r * np.exp(1j * (az_img - az))))
-    coef = RadialModel.fit(theta, r, n_terms).coef
+    coef = RadialModel.fit(psi, r, n_terms).coef
 
     def residual(p):
         model = RadialModel(p[3:])
-        rr = model.r(theta)
+        rr = model.r(psi)
         return np.concatenate([p[1] + rr * np.cos(az + p[0]) - real[:, 0],
                                p[2] + rr * np.sin(az + p[0]) - real[:, 1]])
 
@@ -62,23 +62,23 @@ def fit_alignment(gdd, n_terms=4):
     """
     Estimate rotation and principal point of measured data in the stage frame.
 
-    Returns the aligned GridDistortionData (frame 'sensor', directions rotated
+    Returns the aligned GridDistortionData (field_coordinates 'sensor', directions rotated
     by phi0, real points relative to the principal point) and an
     AlignmentResult.
     """
-    if gdd.frame != 'stage':
-        raise ValueError("fit_alignment() needs data in the 'stage' frame!")
+    if gdd.field_coordinates != 'stage':
+        raise ValueError("fit_alignment() needs data with field_coordinates='stage'!")
 
     s = gdd.directions
-    theta = gdd.theta
+    psi = gdd.psi
     az = np.arctan2(s[:, 1], s[:, 0])
 
-    sol = _fit(gdd.real, theta, az, n_terms)
+    sol = _fit(gdd.real, psi, az, n_terms)
     n = len(gdd)
     rms = np.sqrt(np.sum(sol.fun ** 2) / n)
 
     # A mirrored data set cannot be fixed by a rotation; warn if it fits better
-    sol_mirrored = _fit(gdd.real, theta, -az, n_terms)
+    sol_mirrored = _fit(gdd.real, psi, -az, n_terms)
     rms_mirrored = np.sqrt(np.sum(sol_mirrored.fun ** 2) / n)
     if rms_mirrored < 0.5 * rms:
         warnings.warn(f'Mirrored roll direction fits better (rms {rms_mirrored:.4f} mm '
@@ -102,7 +102,7 @@ def fit_alignment(gdd, n_terms=4):
     aligned = GridDistortionData.from_directions(s @ rot.T,
                                                  gdd.real - [cx, cy],
                                                  f=gdd.f,
-                                                 frame='sensor',
+                                                 field_coordinates='sensor',
                                                  extra=gdd.extra,
                                                  meta=gdd.meta)
     aligned.meta['alignment'] = result
