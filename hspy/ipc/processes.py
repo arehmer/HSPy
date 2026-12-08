@@ -1911,26 +1911,15 @@ class ImshowRecorderProcess(ImshowProcess):
  
     def _write_recording(self, path: Path, meta: dict, frames: List[dict]) -> None:
         """Runs in a writer thread inside the child process."""
-        part = path.with_name(path.name + _PART_SUFFIX)
         t0 = time.perf_counter()
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with open(part, 'wb') as f:
-                pkl.dump(meta, f, protocol=pkl.HIGHEST_PROTOCOL)
-                for frame in frames:
-                    pkl.dump(frame, f, protocol=pkl.HIGHEST_PROTOCOL)
-                    time.sleep(0)         # yield the GIL to the display loop
-            part.replace(path)            # complete -> final name
+            save_recording(path, meta, frames)
             print(f"[{self.name}] Saved {meta['n_frames']} frames to {path} "
                   f"({path.stat().st_size / 1e6:.1f} MB, "
                   f"{time.perf_counter() - t0:.1f} s)")
             self._status_queue.put(('saved', str(path), meta['n_frames']))
         except Exception as e:
             print(f"[{self.name}] Writing {path} failed: {e}")
-            try:
-                part.unlink()
-            except OSError:
-                pass
             self._status_queue.put(('failed', str(path), str(e)))
  
     def _update_title(self):
@@ -1983,10 +1972,38 @@ def _load(f):
     return _NumpyCompatUnpickler(f).load()
 
 
+def save_recording(path: Union[str, Path], meta: dict, frames: List[dict]) -> Path:
+    """
+    Write a recording in the format load_recording() reads: meta first, then
+    every frame, each pickled on its own.
+
+    The file is written as <path>.part and renamed once complete, so a file
+    with the final name is never a partial one. The directory is created if
+    needed. Returns the path.
+    """
+    path = Path(path)
+    part = path.with_name(path.name + _PART_SUFFIX)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(part, 'wb') as f:
+            pkl.dump(meta, f, protocol=pkl.HIGHEST_PROTOCOL)
+            for frame in frames:
+                pkl.dump(frame, f, protocol=pkl.HIGHEST_PROTOCOL)
+                time.sleep(0)         # yield the GIL, e.g. to a display loop
+        part.replace(path)            # complete -> final name
+    except BaseException:
+        try:
+            part.unlink()
+        except OSError:
+            pass
+        raise
+    return path
+
+
 def load_recording(path: Union[str, Path]) -> Tuple[dict, List[dict]]:
     """
-    Load a recording written by ImshowRecorderProcess (or ImshowRecorder --
-    same format).
+    Load a recording written by save_recording(), e.g. from
+    ImshowRecorderProcess (or ImshowRecorder -- same format).
  
     Returns
     -------
