@@ -31,7 +31,7 @@ ax.imshow(img_dist,
 ax.set_axis_off()
 
 #%% Init HTPA_Undistort
-pixel_pitch = 0.045 # mm
+pixel_pitch = 0.045  # mm
 w = 160              # pixel
 h = 120              # pixel
 undistorter = HTPA_Undistorter(w,h,pixel_pitch)
