@@ -142,8 +142,18 @@ class HTPA_ByteStream_Converter():
     
 class HTPA_UDPReader():
     
+    # Used by _read_port() while the ArrayType, and with it the package size
+    # and count, is unknown, e.g. while binding a device by its IP: the
+    # largest UDP datagram, and the most packages per frame of any array
+    # type (HTPA160x120, 30 packages)
+    _MAX_DATAGRAM = 65535
+    _MAX_PACKAGE_NUM = 30
+
     def __init__(self,ArrayType=None,**kwargs):
         
+        # Set by the ArrayType setter once the ArrayType is known
+        self._tparray = None
+
         # Set attributes
         self.ArrayType = ArrayType
                
@@ -242,16 +252,23 @@ class HTPA_UDPReader():
         
         packages = []
         
+        # Before the ArrayType is known, use bounds that fit every array type
+        if self._tparray is None:
+            package_num, package_size = self._MAX_PACKAGE_NUM, self._MAX_DATAGRAM
+        else:
+            package_num = self._tparray._package_num
+            package_size = self._tparray._package_size
+
         # In order to prevent and endless loop that reads in package after 
         # package (e.g. if Appset is still continuously streaming), read in 
         # a maximum amount of packages that equals 10 whole frames
-        p_max = 50 * self.tparray._package_num
+        p_max = 50 * package_num
         p = 0
                 
         while clear == False:
             
             try:
-                package = udp_socket.recv(self.tparray._package_size)
+                package = udp_socket.recv(package_size)
                 packages.append(package)
                 p = p + 1
             except:
